@@ -2,7 +2,7 @@
  * Santa Bí Mật VHG — Google Apps Script backend
  *
  * Tab "NhanSu" (dòng 1 là tiêu đề):
- *   A Mã NV | B Họ tên | C Phòng ban | D Khóa thiết bị | E Điều ước | F Gửi lúc | G Đã bốc | H Có Santa | I Bị chọc lúc
+ *   A Mã NV | B Họ tên | C Phòng ban | D Khóa thiết bị | E Điều ước | F Gửi lúc | G Đã bốc | H Có Santa | I Bị chọc lúc | J Số lần đổi
  * Cột D do trang tự điền khi một người gửi điều ước lần đầu (khóa tên vào trình duyệt đó).
  * Xóa ô D của ai đó để mở khóa cho họ nhận lại tên trên máy khác.
  * Tab "BocTham" (tự tạo, tự ẩn): ai bốc trúng ai.
@@ -18,6 +18,7 @@ const SHEET_ID = '';
 const SHEET = 'NhanSu';
 const PAIRS = 'BocTham';
 const WISH_MAX = 300;
+const REDRAW_MAX = 3; // số lần mỗi người được tự bốc lại
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
@@ -45,6 +46,7 @@ function handle_(req) {
     case 'state': { const a = auth_(req.id, req.token); return { me: meInfo_(a.v, a.i), target: targetOf_(a.v, a.id) }; }
     case 'saveWish': return saveWish_(req);
     case 'draw': return draw_(req);
+    case 'redraw': return redraw_(req);
     case 'nudge': return nudge_(req);
     case 'admin': admin_(req.code); return adminList_();
     case 'adminUnlock': admin_(req.code); return adminUnlock_(req.id);
@@ -66,6 +68,7 @@ function sheet_() {
 function rows_() { return sheet_().getDataRange().getValues(); }
 const s_ = x => String(x == null ? '' : x).trim();
 function findRow_(v, id) { for (let i = 1; i < v.length; i++) if (s_(v[i][0]) === s_(id)) return i; return -1; }
+const num_ = x => Number(x) || 0;
 const ms_ = x => (x instanceof Date ? x.getTime() : 0);
 
 /** A name is free until someone sends a wish; after that only the same browser token may act on it. */
@@ -92,7 +95,7 @@ function load_() {
 }
 
 function meInfo_(v, i) {
-  return { id: s_(v[i][0]), name: s_(v[i][1]), dept: s_(v[i][2]), wish: s_(v[i][4]), drawn: !!s_(v[i][6]), nudgedAt: ms_(v[i][8]) };
+  return { id: s_(v[i][0]), name: s_(v[i][1]), dept: s_(v[i][2]), wish: s_(v[i][4]), drawn: !!s_(v[i][6]), nudgedAt: ms_(v[i][8]), redraws: num_(v[i][9]), redrawMax: REDRAW_MAX };
 }
 
 function pairsSheet_() {
@@ -130,31 +133,73 @@ function saveWish_(req) {
   } finally { lock.releaseLock(); }
 }
 
+/** Chọn một chiếc vớ cho người ở dòng a.i (không bao giờ là chính mình, không trùng vớ đã có Santa). */
+function cands_(v, me, avoid) {
+  const list = [];
+  for (let i = 1; i < v.length; i++) if (s_(v[i][0]) && s_(v[i][1])) list.push({ id: s_(v[i][0]), row: i, drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]) });
+  // Never yourself, never a taken sock; if only one other person still has to
+  // draw and their sock is free, take it so they are not left with only their own.
+  let cands = list.filter(p => p.id !== me && !p.taken);
+  const rem = list.filter(p => !p.drawn && p.id !== me);
+  if (rem.length === 1 && cands.some(p => p.id === rem[0].id)) cands = cands.filter(p => p.id === rem[0].id);
+  // Bốc lại: tránh trúng lại người cũ nếu còn lựa chọn khác.
+  if (avoid && cands.length > 1) cands = cands.filter(p => p.id !== avoid);
+  return cands;
+}
+
+function pick_(v, a, avoid) {
+  const me = a.id, cands = cands_(v, me, avoid);
+  if (!cands.length) throw new Error('NO_SOCK');
+  const pick = cands[Math.floor(Math.random() * cands.length)];
+  const sh = sheet_();
+  pairsSheet_().appendRow([me, pick.id, new Date()]);
+  sh.getRange(pick.row + 1, 8).setValue('Có');
+  sh.getRange(a.i + 1, 7).setValue('Có');
+  v[pick.row][7] = 'Có'; v[a.i][6] = 'Có';
+  return { id: pick.id, name: s_(v[pick.row][1]), dept: s_(v[pick.row][2]), wish: s_(v[pick.row][4]) };
+}
+
 function draw_(req) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('BUSY');
   try {
     const a = auth_(req.id, req.token);
     if (!a.claimed) throw new Error('NO_WISH');
-    const v = a.v, me = a.id;
-    const existing = targetOf_(v, me);
+    const existing = targetOf_(a.v, a.id);
     if (existing) return existing;
-    if (!s_(v[a.i][4])) throw new Error('NO_WISH');
-    const list = [];
-    for (let i = 1; i < v.length; i++) if (s_(v[i][0]) && s_(v[i][1])) list.push({ id: s_(v[i][0]), row: i, drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]) });
-    // Never yourself, never a taken sock; if only one other person still has to
-    // draw and their sock is free, take it so they are not left with only their own.
-    let cands = list.filter(p => p.id !== me && !p.taken);
-    const rem = list.filter(p => !p.drawn && p.id !== me);
-    if (rem.length === 1 && cands.some(p => p.id === rem[0].id)) cands = cands.filter(p => p.id === rem[0].id);
-    if (!cands.length) throw new Error('NO_SOCK');
-    const pick = cands[Math.floor(Math.random() * cands.length)];
-    const sh = sheet_();
-    pairsSheet_().appendRow([me, pick.id, new Date()]);
-    sh.getRange(pick.row + 1, 8).setValue('Có');
-    sh.getRange(a.i + 1, 7).setValue('Có');
+    if (!s_(a.v[a.i][4])) throw new Error('NO_WISH');
+    const t = pick_(a.v, a, null);
     SpreadsheetApp.flush();
-    return { id: pick.id, name: s_(v[pick.row][1]), dept: s_(v[pick.row][2]), wish: s_(v[pick.row][4]) };
+    return t;
+  } finally { lock.releaseLock(); }
+}
+
+/** Tự bốc lại: trả vớ cũ về túi rồi bốc chiếc khác, tối đa REDRAW_MAX lần. */
+function redraw_(req) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('BUSY');
+  try {
+    const a = auth_(req.id, req.token);
+    if (!a.claimed) throw new Error('NO_WISH');
+    const v = a.v, used = num_(v[a.i][9]);
+    if (used >= REDRAW_MAX) throw new Error('NO_REDRAW');
+    const old = targetOf_(v, a.id);
+    if (!old) throw new Error('NO_TARGET');
+    // Thử trước: nếu không còn chiếc vớ nào khác thì báo, không trừ lượt.
+    const j = findRow_(v, old.id);
+    const sim = v.map(r => r.slice());
+    if (j > 0) sim[j][7] = '';
+    sim[a.i][6] = '';
+    if (cands_(sim, a.id, old.id).every(p => p.id === old.id)) throw new Error('NO_OTHER');
+    const sh = sheet_(), p = pairsSheet_(), pv = p.getDataRange().getValues();
+    for (let k = pv.length - 1; k >= 1; k--) if (s_(pv[k][0]) === a.id) p.deleteRow(k + 1);
+    if (j > 0) { sh.getRange(j + 1, 8).clearContent(); v[j][7] = ''; }
+    v[a.i][6] = '';
+    if (!s_(v[0][9])) sh.getRange(1, 10).setValue('Số lần đổi');
+    const t = pick_(v, a, old.id);
+    sh.getRange(a.i + 1, 10).setValue(used + 1);
+    SpreadsheetApp.flush();
+    return { target: t, redraws: used + 1 };
   } finally { lock.releaseLock(); }
 }
 
@@ -175,7 +220,7 @@ function adminList_() {
   for (let i = 1; i < v.length; i++) {
     const id = s_(v[i][0]); if (!id || !s_(v[i][1])) continue;
     out.push({ id, name: s_(v[i][1]), dept: s_(v[i][2]), wish: s_(v[i][4]), updated: ms_(v[i][5]), drawn: !!s_(v[i][6]), locked: !!s_(v[i][3]),
-      nudged: ms_(v[i][8]), drew: pm[id] ? (names[pm[id]] || pm[id]) : '', santa: santaOf[id] ? (names[santaOf[id]] || santaOf[id]) : '' });
+      nudged: ms_(v[i][8]), redraws: num_(v[i][9]), drew: pm[id] ? (names[pm[id]] || pm[id]) : '', santa: santaOf[id] ? (names[santaOf[id]] || santaOf[id]) : '' });
   }
   return out;
 }

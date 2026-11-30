@@ -269,6 +269,8 @@ html, body { background: #ffffff; color-scheme: only light; }
     READONLY: "Tài khoản này chỉ có quyền xem.",
     NOT_BOUND: "Mã Apps Script chưa gắn với Google Sheet. Mở Sheet → Tiện ích mở rộng → Apps Script rồi dán mã vào đó.",
     NO_SHEET: "Google Sheet chưa có tab tên NhanSu.",
+    NO_REDRAW: "Bạn đã dùng hết lượt bốc lại rồi.",
+    NO_OTHER: "Túi hết vớ trống rồi nên chưa bốc lại được. Lượt bốc lại vẫn được giữ nguyên.",
   };
   const errMsg = (e) => {
     const code = (e && e.code) || "";
@@ -314,6 +316,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       state: (id, token) => call({ op: "state", id, token }),
       saveWish: async (id, token, wish) => { const r = await call({ op: "saveWish", id, token, wish }); load(); return r; },
       draw: async (id, token) => { const r = await call({ op: "draw", id, token }); load(); return r; },
+      redraw: (id, token) => call({ op: "redraw", id, token }),
       nudge: (id, token) => call({ op: "nudge", id, token }),
       admin: (code) => call({ op: "admin", code }),
       adminUnlock: async (code, id) => { await call({ op: "adminUnlock", code, id }); load(); },
@@ -501,7 +504,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       const btn = el("button", { class: "btn big blink", type: "button", text: "Bốc một chiếc vớ!" });
       btn.addEventListener("click", runDraw);
       g.append(stepCard(3, "Bốc thăm làm Santa", "active",
-        el("p", { style: "margin:0 0 6px;color:var(--muted)", text: "Bốc một lần là chốt. Không bao giờ trúng chính mình." }),
+        el("p", { style: "margin:0 0 6px;color:var(--muted)", text: "Không bao giờ trúng chính mình. Bốc xong vẫn được đổi lại tối đa 3 lần." }),
         el("div", { class: "center" }, btn), el("div", { class: "err", id: "drawErr" })));
       return;
     }
@@ -512,6 +515,17 @@ html, body { background: #ffffff; color-scheme: only light; }
       const nb = el("button", { class: "btn alt small", type: "button", text: "Chọc nhẹ một cái" });
       nb.addEventListener("click", async () => { nb.disabled = true; try { await B.nudge(me.id, sess.token); toast(`Đã chọc ${t.name}!`); } catch (e) { toast(errMsg(e)); nb.disabled = false; } });
       row.append(nb);
+    }
+    if (B.redraw) {
+      const max = me.redrawMax || 3, left = Math.max(0, max - (me.redraws || 0));
+      if (left > 0) {
+        const rb = el("button", { class: "btn alt small", type: "button", text: `Bốc lại (còn ${left} lượt)` });
+        rb.addEventListener("click", () => {
+          if (rb.dataset.c !== "1") { rb.dataset.c = "1"; rb.textContent = `Bấm lần nữa để bốc lại (còn ${left} lượt)`; return; }
+          runDraw(true);
+        });
+        row.append(rb);
+      } else row.append(el("span", { style: "color:var(--muted);font-size:13px", text: "Đã dùng hết lượt bốc lại." }));
     }
     g.append(stepCard(3, ui.fresh ? "Bạn bốc trúng…" : "Bạn là Santa của", "done", L, row));
   }
@@ -555,13 +569,17 @@ html, body { background: #ffffff; color-scheme: only light; }
     return s;
   }
 
-  async function runDraw() {
+  async function runDraw(again) {
     ui.drawing = true; renderGame(); sfx();
     const st = $("#stage"), si = $("#stageIn"); si.textContent = "";
     si.append(sackSvg(), el("h2", { text: "Đang xóc túi vớ…" }));
     st.hidden = false;
     const min = sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 2000);
-    let err = null, t = null; try { t = await B.draw(ui.me.id, sess.token); } catch (e) { err = e; }
+    let err = null, t = null;
+    try {
+      if (again === true) { const r = await B.redraw(ui.me.id, sess.token); t = r.target; ui.me = { ...ui.me, redraws: r.redraws }; }
+      else t = await B.draw(ui.me.id, sess.token);
+    } catch (e) { err = e; }
     await min; ui.drawing = false;
     if (t) {
       ui.target = t; ui.fresh = true; ui.me = { ...ui.me, drawn: true };
@@ -571,7 +589,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       close.focus(); sfx();
     } else st.hidden = true;
     renderGame();
-    if (err) { const d = $("#drawErr"); if (d) d.textContent = errMsg(err); }
+    if (err) { const d = $("#drawErr"); if (d) d.textContent = errMsg(err); else toast(errMsg(err)); }
   }
 
   /* ================= Organizer ================= */
@@ -617,7 +635,7 @@ html, body { background: #ffffff; color-scheme: only light; }
     function drawTable() {
       tw.textContent = "";
       const nq = norm(orgQ.trim());
-      const heads = ["Mã NV", "Họ tên", "Phòng ban", "Điều ước", "Gửi lúc", "Đã bốc", ...(orgShowPairs ? ["Bốc trúng", "Santa là"] : []), ""];
+      const heads = ["Mã NV", "Họ tên", "Phòng ban", "Điều ước", "Gửi lúc", "Đã bốc", "Đổi", ...(orgShowPairs ? ["Bốc trúng", "Santa là"] : []), ""];
       const tb = el("tbody");
       for (const r of orgRows) {
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
@@ -630,6 +648,7 @@ html, body { background: #ffffff; color-scheme: only light; }
           el("td", { class: "w", text: r.wish || "" }, r.wish ? null : el("span", { class: "pill n", text: "Chưa gửi" })),
           el("td", { class: "nw", text: fmtTime(r.updated) }),
           el("td", {}, el("span", { class: "pill " + (r.drawn ? "y" : "n"), text: r.drawn ? "Rồi" : "Chưa" })),
+          el("td", { class: "nw", text: r.redraws ? r.redraws + "/3" : "" }),
           ...(orgShowPairs ? [el("td", { class: "nw", text: r.drew || "" }), el("td", { class: "nw", text: r.santa || "" })] : []),
           acts));
       }
