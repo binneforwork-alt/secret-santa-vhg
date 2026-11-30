@@ -1,0 +1,4 @@
+# Dữ liệu nhân sự thật, không đưa lên repo
+roster.json
+*.xlsx
+.clasprc.json
