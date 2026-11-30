@@ -2,7 +2,7 @@
 
 Trang bốc thăm Secret Santa Giáng sinh cho Tập đoàn Việt Hương, chạy trên **Google Sheets + Google Apps Script** (ai có link là vào được, không cần tài khoản).
 
-**Link đang chạy:** https://script.google.com/macros/s/AKfycbxO5-05F48oLjcz0vpYNOoywP_VJ9oR5VahZM3CmpLH0mnbq-KPDZ5HPnn7mYv_mgIv/exec
+**Link đang chạy:** https://script.google.com/macros/s/AKfycbyjDJuz3NKJwoyGXuR5I_5JqrC8ZSC7Dk2mZjlv4DkEPW6eIA2qlI5gtvcTXyRM2JNE/exec
 
 ## Các file
 
