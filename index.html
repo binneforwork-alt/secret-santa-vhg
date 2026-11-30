@@ -219,6 +219,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script>
+  /* Link /exec của Apps Script. Dùng khi trang chạy ngoài Google (GitHub Pages). */
+  const API_URL = "https://script.google.com/macros/s/AKfycbyjDJuz3NKJwoyGXuR5I_5JqrC8ZSC7Dk2mZjlv4DkEPW6eIA2qlI5gtvcTXyRM2JNE/exec";
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -282,10 +284,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
      saveWish(id, token, wish), draw(id, token), nudge(id, token),
      admin(code), adminUnlock(code, id), adminReset(code, id). */
 
-  // Google Apps Script web app.
-  function gasBackend() {
-    const call = (req) => new Promise((res, rej) =>
-      google.script.run.withSuccessHandler((r) => (r && r.ok ? res(r.data) : rej({ code: r ? r.error : "NET" }))).withFailureHandler((e) => rej({ code: "NET", detail: String((e && e.message) || e || "") })).api(req));
+  // Google Apps Script: chạy ngay trong Apps Script (google.script.run) hoặc gọi link /exec qua fetch (GitHub Pages).
+  const gasRun = (req) => new Promise((res, rej) =>
+    google.script.run.withSuccessHandler((r) => (r && r.ok ? res(r.data) : rej({ code: r ? r.error : "NET" }))).withFailureHandler((e) => rej({ code: "NET", detail: String((e && e.message) || e || "") })).api(req));
+  const gasFetch = async (req) => {
+    let r;
+    try {
+      const resp = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(req) });
+      r = await resp.json();
+    } catch (e) { throw { code: "NET", detail: String((e && e.message) || e || "") }; }
+    if (r && r.ok) return r.data;
+    throw { code: r ? r.error : "NET" };
+  };
+  function gasBackend(call) {
     let roster = [], cb = () => {}, done = false;
     const load = async () => { try { roster = await call({ op: "load" }); } catch {} done = true; cb(); };
     return {
@@ -360,7 +371,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
     return api;
   }
 
-  const B = (typeof google !== "undefined" && google.script && google.script.run) ? gasBackend() : claudeBackend();
+  const B = (typeof google !== "undefined" && google.script && google.script.run) ? gasBackend(gasRun)
+    : (API_URL && !window.claude) ? gasBackend(gasFetch) : claudeBackend();
 
   /* ================= Countdown ================= */
   (() => {

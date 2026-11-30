@@ -2,7 +2,9 @@
 
 Trang bốc thăm Secret Santa Giáng sinh cho Tập đoàn Việt Hương, chạy trên **Google Sheets + Google Apps Script** (ai có link là vào được, không cần tài khoản).
 
-**Link đang chạy:** https://script.google.com/macros/s/AKfycbyjDJuz3NKJwoyGXuR5I_5JqrC8ZSC7Dk2mZjlv4DkEPW6eIA2qlI5gtvcTXyRM2JNE/exec
+**Trang cho mọi người (GitHub Pages):** https://binneforwork-alt.github.io/secret-santa-vhg/
+
+**Link Apps Script (backend):** https://script.google.com/macros/s/AKfycbyjDJuz3NKJwoyGXuR5I_5JqrC8ZSC7Dk2mZjlv4DkEPW6eIA2qlI5gtvcTXyRM2JNE/exec
 
 ## Các file
 
@@ -10,6 +12,7 @@ Trang bốc thăm Secret Santa Giáng sinh cho Tập đoàn Việt Hương, ch�
 |---|---|
 | `Code.gs` | Backend Apps Script: đọc/ghi tab `NhanSu`, bốc thăm, chọc Santa, trang Ban tổ chức |
 | `index.html` | Toàn bộ giao diện (HTML/CSS/JS trong một file) |
+| `index.html` trên GitHub Pages | Cùng file đó, gọi Apps Script qua `API_URL` (đầu thẻ `<script>`) nên không có dòng cảnh báo của Google |
 | `appsscript.json` | Cấu hình dự án (múi giờ VN, V8, web app cho mọi người) |
 
 Danh sách nhân sự (`roster.json`, file `.xlsx`) **cố ý không đưa lên repo** vì chứa tên và mã nhân viên thật. Dữ liệu thật nằm trong Google Sheet.

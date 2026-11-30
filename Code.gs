@@ -21,6 +21,14 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/** JSON API cho trang chạy trên GitHub Pages (gửi POST, thân là JSON dạng text/plain). */
+function doPost(e) {
+  let req = {};
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (_) {}
+  return ContentService.createTextOutput(JSON.stringify(api(req)))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 /** Single entry point called from the page. */
 function api(req) {
   try { return { ok: true, data: handle_(req || {}) }; }
