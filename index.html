@@ -315,7 +315,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
 
   // Claude artifact shared database (design preview for the organizer).
   function claudeBackend() {
-    const PREVIEW_ADMIN = "NOEL2026";
+    const PREVIEW_ADMIN = "XEM-THU";
     let db = null, cb = () => {}, done = false, base = [], people = {}, taken = {}, pairs = {};
     const L = () => base.map((p) => { const d = people[p.id] || {}; return { id: p.id, name: p.name, dept: p.dept, hasWish: !!String(d.wish || "").trim(), drawn: !!d.drawn, taken: !!taken[p.id], locked: !!d.tok }; });
     const info = (id) => { const p = base.find((x) => x.id === id); if (!p) return null; const d = people[id] || {}; return { id, name: p.name, dept: p.dept, wish: d.wish || "", drawn: !!d.drawn, nudgedAt: d.nudgedAt || 0 }; };

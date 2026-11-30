@@ -11,6 +11,10 @@
 // ĐỔI MÃ NÀY trước khi gửi link cho mọi người. Dùng để mở trang Ban tổ chức.
 const ADMIN_CODE = 'DOI-MA-NAY';
 
+// ID của Google Sheet (đoạn giữa /d/ và /edit trong link Sheet).
+// Để trống nếu mã được mở từ chính Sheet (Tiện ích mở rộng → Apps Script).
+const SHEET_ID = '';
+
 const SHEET = 'NhanSu';
 const PAIRS = 'BocTham';
 const WISH_MAX = 300;
@@ -50,7 +54,7 @@ function handle_(req) {
 }
 
 function ss_() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive();
   if (!ss) throw new Error('NOT_BOUND');
   return ss;
 }
