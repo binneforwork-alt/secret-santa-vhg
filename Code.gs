@@ -41,7 +41,16 @@ function handle_(req) {
   throw new Error('BAD_OP');
 }
 
-function sheet_() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+function ss_() {
+  const ss = SpreadsheetApp.getActive();
+  if (!ss) throw new Error('NOT_BOUND');
+  return ss;
+}
+function sheet_() {
+  const sh = ss_().getSheetByName(SHEET);
+  if (!sh) throw new Error('NO_SHEET');
+  return sh;
+}
 function rows_() { return sheet_().getDataRange().getValues(); }
 const s_ = x => String(x == null ? '' : x).trim();
 function findRow_(v, id) { for (let i = 1; i < v.length; i++) if (s_(v[i][0]) === s_(id)) return i; return -1; }
@@ -75,7 +84,7 @@ function meInfo_(v, i) {
 }
 
 function pairsSheet_() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = ss_();
   let sh = ss.getSheetByName(PAIRS);
   if (!sh) { sh = ss.insertSheet(PAIRS); sh.appendRow(['Người bốc (Mã NV)', 'Bốc trúng (Mã NV)', 'Thời gian']); sh.hideSheet(); }
   return sh;

@@ -257,8 +257,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
     BAD_ADMIN: "Mã Ban tổ chức chưa đúng.",
     NOT_FOUND: "Không tìm thấy tên này trong danh sách.",
     READONLY: "Tài khoản này chỉ có quyền xem.",
+    NOT_BOUND: "Mã Apps Script chưa gắn với Google Sheet. Mở Sheet → Tiện ích mở rộng → Apps Script rồi dán mã vào đó.",
+    NO_SHEET: "Google Sheet chưa có tab tên NhanSu.",
   };
-  const errMsg = (e) => ERR[(e && e.code) || ""] || "Mạng chập chờn, thử lại sau một chút nhé.";
+  const errMsg = (e) => {
+    const code = (e && e.code) || "";
+    if (ERR[code]) return ERR[code];
+    const why = code && code !== "NET" ? code : (e && e.detail) || "";
+    return "Mạng chập chờn, thử lại sau một chút nhé." + (why ? " (Chi tiết: " + why + ")" : "");
+  };
   const fmtTime = (t) => { if (!t) return ""; const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 
   // Never yourself, never a taken sock; when only one other person still has to
@@ -278,7 +285,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 3
   // Google Apps Script web app.
   function gasBackend() {
     const call = (req) => new Promise((res, rej) =>
-      google.script.run.withSuccessHandler((r) => (r && r.ok ? res(r.data) : rej({ code: r ? r.error : "NET" }))).withFailureHandler(() => rej({ code: "NET" })).api(req));
+      google.script.run.withSuccessHandler((r) => (r && r.ok ? res(r.data) : rej({ code: r ? r.error : "NET" }))).withFailureHandler((e) => rej({ code: "NET", detail: String((e && e.message) || e || "") })).api(req));
     let roster = [], cb = () => {}, done = false;
     const load = async () => { try { roster = await call({ op: "load" }); } catch {} done = true; cb(); };
     return {
