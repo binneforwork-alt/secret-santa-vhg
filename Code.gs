@@ -2,7 +2,7 @@
  * Santa Bí Mật VHG — Google Apps Script backend
  *
  * Tab "NhanSu" (dòng 1 là tiêu đề):
- *   A Mã NV | B Họ tên | C Phòng ban | D Khóa thiết bị | E Điều ước | F Gửi lúc | G Đã bốc | H Có Santa | I Bị chọc lúc | J Số lần đổi
+ *   A Mã NV | B Họ tên | C Phòng ban | D Khóa thiết bị | E Điều ước | F Gửi lúc | G Đã bốc | H Có Santa | I Bị chọc lúc | J Số lần đổi | K Không tham gia
  * Cột D do trang tự điền khi một người gửi điều ước lần đầu (khóa tên vào trình duyệt đó).
  * Xóa ô D của ai đó để mở khóa cho họ nhận lại tên trên máy khác.
  * Tab "BocTham" (tự tạo, tự ẩn): ai bốc trúng ai.
@@ -51,6 +51,7 @@ function handle_(req) {
     case 'admin': admin_(req.code); return adminList_();
     case 'adminUnlock': admin_(req.code); return adminUnlock_(req.id);
     case 'adminReset': admin_(req.code); return adminReset_(req.id);
+    case 'adminExclude': admin_(req.code); return adminExclude_(req.id, !!req.on);
   }
   throw new Error('BAD_OP');
 }
@@ -68,6 +69,7 @@ function sheet_() {
 function rows_() { return sheet_().getDataRange().getValues(); }
 const s_ = x => String(x == null ? '' : x).trim();
 function findRow_(v, id) { for (let i = 1; i < v.length; i++) if (s_(v[i][0]) === s_(id)) return i; return -1; }
+const out_ = row => !!s_(row[10]); // cột K: không tham gia
 const num_ = x => Number(x) || 0;
 const ms_ = x => (x instanceof Date ? x.getTime() : 0);
 
@@ -78,6 +80,7 @@ function auth_(id, token) {
   if (i < 0) throw new Error('NOT_FOUND');
   const lock = s_(v[i][3]);
   if (lock && lock !== s_(token)) throw new Error('LOCKED');
+  if (out_(v[i])) throw new Error('EXCLUDED');
   return { v, i, id: s_(v[i][0]), claimed: !!lock };
 }
 
@@ -88,7 +91,7 @@ function admin_(code) {
 function load_() {
   const v = rows_(), out = [];
   for (let i = 1; i < v.length; i++) {
-    if (!s_(v[i][0]) || !s_(v[i][1])) continue;
+    if (!s_(v[i][0]) || !s_(v[i][1]) || out_(v[i])) continue;
     out.push({ id: s_(v[i][0]), name: s_(v[i][1]), dept: s_(v[i][2]) || 'Khác', hasWish: !!s_(v[i][4]), drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]), locked: !!s_(v[i][3]) });
   }
   return out;
@@ -136,7 +139,7 @@ function saveWish_(req) {
 /** Chọn một chiếc vớ cho người ở dòng a.i (không bao giờ là chính mình, không trùng vớ đã có Santa). */
 function cands_(v, me, avoid) {
   const list = [];
-  for (let i = 1; i < v.length; i++) if (s_(v[i][0]) && s_(v[i][1])) list.push({ id: s_(v[i][0]), row: i, drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]) });
+  for (let i = 1; i < v.length; i++) if (s_(v[i][0]) && s_(v[i][1]) && !out_(v[i])) list.push({ id: s_(v[i][0]), row: i, drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]) });
   // Never yourself, never a taken sock; if only one other person still has to
   // draw and their sock is free, take it so they are not left with only their own.
   let cands = list.filter(p => p.id !== me && !p.taken);
@@ -220,7 +223,7 @@ function adminList_() {
   for (let i = 1; i < v.length; i++) {
     const id = s_(v[i][0]); if (!id || !s_(v[i][1])) continue;
     out.push({ id, name: s_(v[i][1]), dept: s_(v[i][2]), wish: s_(v[i][4]), updated: ms_(v[i][5]), drawn: !!s_(v[i][6]), locked: !!s_(v[i][3]),
-      nudged: ms_(v[i][8]), redraws: num_(v[i][9]), drew: pm[id] ? (names[pm[id]] || pm[id]) : '', santa: santaOf[id] ? (names[santaOf[id]] || santaOf[id]) : '' });
+      nudged: ms_(v[i][8]), redraws: num_(v[i][9]), out: out_(v[i]), drew: pm[id] ? (names[pm[id]] || pm[id]) : '', santa: santaOf[id] ? (names[santaOf[id]] || santaOf[id]) : '' });
   }
   return out;
 }
@@ -246,6 +249,28 @@ function adminReset_(id) {
     }
     const i = findRow_(v, id);
     if (i > 0) sh.getRange(i + 1, 7).clearContent();
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+/** Loại / cho tham gia lại. Khi loại: gỡ mọi cặp liên quan, ai đã bốc trúng người này được bốc lại (không trừ lượt). */
+function adminExclude_(id, on) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('BUSY');
+  try {
+    const sh = sheet_(), v = rows_(), i = findRow_(v, id);
+    if (i < 0) throw new Error('NOT_FOUND');
+    if (!s_(v[0][10])) sh.getRange(1, 11).setValue('Không tham gia');
+    if (!on) { sh.getRange(i + 1, 11).clearContent(); return true; }
+    const p = pairsSheet_(), pv = p.getDataRange().getValues();
+    for (let k = pv.length - 1; k >= 1; k--) {
+      const a = s_(pv[k][0]), b = s_(pv[k][1]);
+      if (a === s_(id)) { const j = findRow_(v, b); if (j > 0) sh.getRange(j + 1, 8).clearContent(); p.deleteRow(k + 1); }
+      else if (b === s_(id)) { const j = findRow_(v, a); if (j > 0) sh.getRange(j + 1, 7).clearContent(); p.deleteRow(k + 1); }
+    }
+    sh.getRange(i + 1, 7, 1, 2).clearContent();
+    sh.getRange(i + 1, 11).setValue('Không');
+    SpreadsheetApp.flush();
     return true;
   } finally { lock.releaseLock(); }
 }

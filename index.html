@@ -269,6 +269,7 @@ html, body { background: #ffffff; color-scheme: only light; }
     READONLY: "Tài khoản này chỉ có quyền xem.",
     NOT_BOUND: "Mã Apps Script chưa gắn với Google Sheet. Mở Sheet → Tiện ích mở rộng → Apps Script rồi dán mã vào đó.",
     NO_SHEET: "Google Sheet chưa có tab tên NhanSu.",
+    EXCLUDED: "Tên này đã được Ban tổ chức để ngoài trò chơi năm nay.",
     NO_REDRAW: "Bạn đã dùng hết lượt bốc lại rồi.",
     NO_OTHER: "Túi hết vớ trống rồi nên chưa bốc lại được. Lượt bốc lại vẫn được giữ nguyên.",
   };
@@ -321,6 +322,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       admin: (code) => call({ op: "admin", code }),
       adminUnlock: async (code, id) => { await call({ op: "adminUnlock", code, id }); load(); },
       adminReset: async (code, id) => { await call({ op: "adminReset", code, id }); load(); },
+      adminExclude: async (code, id, on) => { await call({ op: "adminExclude", code, id, on }); load(); },
     };
   }
 
@@ -418,7 +420,7 @@ html, body { background: #ffffff; color-scheme: only light; }
   async function refreshState() {
     if (!sess) return;
     try { const r = await B.state(sess.id, sess.token); ui.me = r.me; ui.target = r.target; }
-    catch (e) { if (e && e.code === "LOCKED") { sess = null; store.del(SESS); ui.me = null; ui.target = null; } }
+    catch (e) { if (e && (e.code === "LOCKED" || e.code === "EXCLUDED")) { sess = null; store.del(SESS); ui.me = null; ui.target = null; } }
   }
 
   function stepCard(n, title, state, ...body) {
@@ -615,18 +617,20 @@ html, body { background: #ffffff; color-scheme: only light; }
       setTimeout(() => inp.focus(), 30);
       return;
     }
-    const n = orgRows.length, w = orgRows.filter((r) => r.wish).length, d = orgRows.filter((r) => r.drawn).length;
+    const inRows = orgRows.filter((r) => !r.out), outN = orgRows.length - inRows.length;
+    const n = inRows.length, w = inRows.filter((r) => r.wish).length, d = inRows.filter((r) => r.drawn).length;
     box.append(el("div", { class: "kpis" },
       el("div", { class: "kpi" }, el("b", { text: String(n) }), "người"),
       el("div", { class: "kpi" }, el("b", { text: String(w) }), "đã gửi điều ước"),
       el("div", { class: "kpi" }, el("b", { text: String(n - w) }), "chưa gửi"),
-      el("div", { class: "kpi" }, el("b", { text: String(d) }), "đã bốc")));
+      el("div", { class: "kpi" }, el("b", { text: String(d) }), "đã bốc"),
+      outN ? el("div", { class: "kpi" }, el("b", { text: String(outN) }), "không tham gia") : null));
     const q = el("input", { class: "inp", id: "orgQ", type: "search", placeholder: "Lọc theo tên, phòng ban…", "aria-label": "Lọc" }); q.value = orgQ;
     q.addEventListener("input", () => { orgQ = q.value; drawTable(); });
     const pairBtn = el("button", { class: "btn alt small", type: "button", text: orgShowPairs ? "Ẩn ai bốc ai" : "Hiện ai bốc ai" });
     pairBtn.addEventListener("click", () => { orgShowPairs = !orgShowPairs; renderOrg(); });
     const copyBtn = el("button", { class: "btn alt small", type: "button", text: "Sao chép DS chưa gửi điều ước" });
-    copyBtn.addEventListener("click", async () => { const t = orgRows.filter((r) => !r.wish).map((r) => `${r.name} (${r.dept})`).join("\n"); try { await navigator.clipboard.writeText(t); toast("Đã sao chép."); } catch { toast("Không sao chép được trên trình duyệt này."); } });
+    copyBtn.addEventListener("click", async () => { const t = orgRows.filter((r) => !r.wish && !r.out).map((r) => `${r.name} (${r.dept})`).join("\n"); try { await navigator.clipboard.writeText(t); toast("Đã sao chép."); } catch { toast("Không sao chép được trên trình duyệt này."); } });
     box.append(el("div", { class: "bar" }, q,
       el("button", { class: "btn small", type: "button", text: "Làm mới", onclick: () => loadOrg().catch((e) => toast(errMsg(e))) }),
       copyBtn, pairBtn,
@@ -642,10 +646,11 @@ html, body { background: #ffffff; color-scheme: only light; }
         const acts = el("td", { class: "nw" });
         const mk = (label, fn) => { const b = el("button", { class: "btn alt small", type: "button", text: label }); b.addEventListener("click", async () => { if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Bấm lần nữa"; return; } b.disabled = true; try { await fn(); await loadOrg(); toast("Đã xong."); } catch (e) { toast(errMsg(e)); b.disabled = false; } }); return b; };
         if (r.locked) acts.append(mk("Mở khóa tên", () => B.adminUnlock(orgCode, r.id)), " ");
-        if (r.drawn) acts.append(mk("Hủy lượt bốc", () => B.adminReset(orgCode, r.id)));
-        tb.append(el("tr", {},
+        if (r.drawn && !r.out) acts.append(mk("Hủy lượt bốc", () => B.adminReset(orgCode, r.id)), " ");
+        if (B.adminExclude) acts.append(r.out ? mk("Cho tham gia lại", () => B.adminExclude(orgCode, r.id, false)) : mk("Loại khỏi trò chơi", () => B.adminExclude(orgCode, r.id, true)));
+        tb.append(el("tr", r.out ? { style: "opacity:.5" } : {},
           el("td", { class: "nw", text: r.id }), el("td", { class: "nw", text: r.name }), el("td", { class: "nw", text: r.dept }),
-          el("td", { class: "w", text: r.wish || "" }, r.wish ? null : el("span", { class: "pill n", text: "Chưa gửi" })),
+          el("td", { class: "w", text: r.out ? "" : (r.wish || "") }, r.out ? el("span", { class: "pill n", text: "Không tham gia" }) : r.wish ? null : el("span", { class: "pill n", text: "Chưa gửi" })),
           el("td", { class: "nw", text: fmtTime(r.updated) }),
           el("td", {}, el("span", { class: "pill " + (r.drawn ? "y" : "n"), text: r.drawn ? "Rồi" : "Chưa" })),
           el("td", { class: "nw", text: r.redraws ? r.redraws + "/3" : "" }),
