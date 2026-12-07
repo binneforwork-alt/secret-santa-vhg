@@ -121,7 +121,7 @@ textarea.inp { min-height: 110px; resize: vertical; background: var(--paper); fo
 .nudge { background: var(--gold); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-weight: 700; }
 
 /* Organizer */
-.org { max-width: 1080px; margin: 0 auto; }
+.org { max-width: 1320px; margin: 0 auto; }
 .org h2 { font-family: var(--f-display); color: var(--red); font-size: 28px; margin: 24px 0 6px; }
 .org .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .org .bar .inp { width: min(260px, 100%); padding: 8px 12px; font-size: 15px; }
@@ -132,7 +132,14 @@ textarea.inp { min-height: 110px; resize: vertical; background: var(--paper); fo
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { background: var(--soft); white-space: nowrap; position: sticky; top: 0; }
-td.w { min-width: 220px; max-width: 360px; white-space: pre-wrap; overflow-wrap: anywhere; }
+td.w { white-space: pre-wrap; overflow-wrap: anywhere; }
+td .who { font-weight: 700; }
+td .sub { color: var(--muted); font-size: 12px; margin-top: 2px; white-space: normal; }
+td.acts { width: 1%; }
+td.acts .btns { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+td.acts .btn.small { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.org table { table-layout: auto; }
+@media (max-width: 640px) { .org table { min-width: 620px; } }
 td.nw { white-space: nowrap; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
 .pill.y { background: #e2f4ea; color: var(--green); }
@@ -639,22 +646,23 @@ html, body { background: #ffffff; color-scheme: only light; }
     function drawTable() {
       tw.textContent = "";
       const nq = norm(orgQ.trim());
-      const heads = ["Mã NV", "Họ tên", "Phòng ban", "Điều ước", "Gửi lúc", "Đã bốc", "Đổi", ...(orgShowPairs ? ["Bốc trúng", "Santa là"] : []), ""];
+      const heads = ["Người chơi", "Điều ước", "Bốc thăm", ...(orgShowPairs ? ["Bốc trúng", "Santa là"] : []), ""];
       const tb = el("tbody");
       for (const r of orgRows) {
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
-        const acts = el("td", { class: "nw" });
+        const btns = el("div", { class: "btns" }), acts = el("td", { class: "acts" }, btns);
         const mk = (label, fn) => { const b = el("button", { class: "btn alt small", type: "button", text: label }); b.addEventListener("click", async () => { if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Bấm lần nữa"; return; } b.disabled = true; try { await fn(); await loadOrg(); toast("Đã xong."); } catch (e) { toast(errMsg(e)); b.disabled = false; } }); return b; };
-        if (r.locked) acts.append(mk("Mở khóa tên", () => B.adminUnlock(orgCode, r.id)), " ");
-        if (r.drawn && !r.out) acts.append(mk("Hủy lượt bốc", () => B.adminReset(orgCode, r.id)), " ");
-        if (B.adminExclude) acts.append(r.out ? mk("Cho tham gia lại", () => B.adminExclude(orgCode, r.id, false)) : mk("Loại khỏi trò chơi", () => B.adminExclude(orgCode, r.id, true)));
+        if (r.locked) btns.append(mk("Mở khóa tên", () => B.adminUnlock(orgCode, r.id)));
+        if (r.drawn && !r.out) btns.append(mk("Hủy lượt bốc", () => B.adminReset(orgCode, r.id)));
+        if (B.adminExclude) btns.append(r.out ? mk("Cho tham gia lại", () => B.adminExclude(orgCode, r.id, false)) : mk("Loại khỏi trò chơi", () => B.adminExclude(orgCode, r.id, true)));
         tb.append(el("tr", r.out ? { style: "opacity:.5" } : {},
-          el("td", { class: "nw", text: r.id }), el("td", { class: "nw", text: r.name }), el("td", { class: "nw", text: r.dept }),
-          el("td", { class: "w", text: r.out ? "" : (r.wish || "") }, r.out ? el("span", { class: "pill n", text: "Không tham gia" }) : r.wish ? null : el("span", { class: "pill n", text: "Chưa gửi" })),
-          el("td", { class: "nw", text: fmtTime(r.updated) }),
-          el("td", {}, el("span", { class: "pill " + (r.drawn ? "y" : "n"), text: r.drawn ? "Rồi" : "Chưa" })),
-          el("td", { class: "nw", text: r.redraws ? r.redraws + "/3" : "" }),
-          ...(orgShowPairs ? [el("td", { class: "nw", text: r.drew || "" }), el("td", { class: "nw", text: r.santa || "" })] : []),
+          el("td", {}, el("div", { class: "who", text: r.name }), el("div", { class: "sub", text: r.id + " · " + r.dept })),
+          el("td", { class: "w" },
+            r.out ? el("span", { class: "pill n", text: "Không tham gia" }) : r.wish ? el("div", { text: r.wish }) : el("span", { class: "pill n", text: "Chưa gửi" }),
+            !r.out && r.wish && r.updated ? el("div", { class: "sub", text: "Gửi lúc " + fmtTime(r.updated) }) : null),
+          el("td", { class: "nw" }, el("span", { class: "pill " + (r.drawn ? "y" : "n"), text: r.drawn ? "Đã bốc" : "Chưa" }),
+            r.redraws ? el("div", { class: "sub", text: "Đổi " + r.redraws + "/3" }) : null),
+          ...(orgShowPairs ? [el("td", { text: r.drew || "" }), el("td", { text: r.santa || "" })] : []),
           acts));
       }
       tw.append(el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { text: h })))), tb));
