@@ -651,7 +651,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       for (const r of orgRows) {
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
         const btns = el("div", { class: "btns" }), acts = el("td", { class: "acts" }, btns);
-        const mk = (label, fn) => { const b = el("button", { class: "btn alt small", type: "button", text: label }); b.addEventListener("click", async () => { if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Bấm lần nữa"; return; } b.disabled = true; try { await fn(); await loadOrg(); toast("Đã xong."); } catch (e) { toast(errMsg(e)); b.disabled = false; } }); return b; };
+        const mk = (label, fn) => { const b = el("button", { class: "btn alt small", type: "button", text: label }); b.addEventListener("click", async () => { if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Bấm lần nữa để xác nhận"; b.style.background = "var(--red)"; b.style.color = "#fff"; setTimeout(() => { if (!b.disabled) { b.dataset.c = ""; b.textContent = label; b.style.background = ""; b.style.color = ""; } }, 6000); return; } b.disabled = true; b.textContent = "Đang lưu…"; try { await fn(); await loadOrg(); toast("Đã xong."); } catch (e) { toast(errMsg(e)); b.disabled = false; } }); return b; };
         if (r.locked) btns.append(mk("Mở khóa tên", () => B.adminUnlock(orgCode, r.id)));
         if (r.drawn && !r.out) btns.append(mk("Hủy lượt bốc", () => B.adminReset(orgCode, r.id)));
         if (B.adminExclude) btns.append(r.out ? mk("Cho tham gia lại", () => B.adminExclude(orgCode, r.id, false)) : mk("Loại khỏi trò chơi", () => B.adminExclude(orgCode, r.id, true)));
