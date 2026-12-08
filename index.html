@@ -322,6 +322,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       async init(f) { cb = f; await load(); setInterval(load, 30000); },
       loaded: () => done, roster: () => roster,
       state: (id, token) => call({ op: "state", id, token }),
+      claim: (id, token) => call({ op: "claim", id, token }),
       saveWish: async (id, token, wish) => { const r = await call({ op: "saveWish", id, token, wish }); load(); return r; },
       draw: async (id, token) => { const r = await call({ op: "draw", id, token }); load(); return r; },
       redraw: (id, token) => call({ op: "redraw", id, token }),
@@ -553,7 +554,16 @@ html, body { background: #ffffff; color-scheme: only light; }
     if (p.locked && !token) {
       // Maybe this browser claimed it earlier under a saved token.
       const saved = store.get("vhg-santa-tok-" + p.id);
-      if (saved) token = saved; else { if (err) err.textContent = ERR.LOCKED; return; }
+      if (saved) token = saved;
+      else if (B.claim) {
+        token = newToken();
+        try {
+          const r = await B.claim(p.id, token);
+          sess = { id: p.id, token }; store.set(SESS, sess); store.set("vhg-santa-tok-" + p.id, token);
+          ui.me = r.me; ui.target = r.target; renderGame();
+        } catch (e) { if (err) err.textContent = errMsg(e); }
+        return;
+      } else { if (err) err.textContent = ERR.LOCKED; return; }
     }
     if (!token) token = newToken();
     if (p.locked) {

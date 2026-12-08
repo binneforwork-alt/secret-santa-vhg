@@ -43,6 +43,7 @@ function api(req) {
 function handle_(req) {
   switch (req.op) {
     case 'load': return load_();
+    case 'claim': return claim_(req);
     case 'state': { const a = auth_(req.id, req.token); return { me: meInfo_(a.v, a.i), target: targetOf_(a.v, a.id) }; }
     case 'saveWish': return saveWish_(req);
     case 'draw': return draw_(req);
@@ -74,12 +75,26 @@ const num_ = x => Number(x) || 0;
 const ms_ = x => (x instanceof Date ? x.getTime() : 0);
 
 /** A name is free until someone sends a wish; after that only the same browser token may act on it. */
+/** Khóa công khai cho mỗi người (trang chỉ thấy khóa này, không thấy Mã NV). */
+function keyOf_(id) {
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'vhg|' + ADMIN_CODE + '|' + s_(id), Utilities.Charset.UTF_8);
+  return 'k' + Utilities.base64EncodeWebSafe(d).replace(/=+$/, '').slice(0, 14);
+}
+/** Tìm dòng theo khóa công khai (hoặc Mã NV, cho Ban tổ chức và phiên cũ). */
+function resolveRow_(v, x) {
+  x = s_(x); if (!x) return -1;
+  const i = findRow_(v, x); if (i > 0) return i;
+  for (let k = 1; k < v.length; k++) if (s_(v[k][0]) && keyOf_(v[k][0]) === x) return k;
+  return -1;
+}
+const toks_ = row => s_(row[3]).split(',').map(s_).filter(Boolean);
+
 function auth_(id, token) {
   const v = rows_();
-  const i = findRow_(v, id);
+  const i = resolveRow_(v, id);
   if (i < 0) throw new Error('NOT_FOUND');
   const lock = s_(v[i][3]);
-  if (lock && lock !== s_(token)) throw new Error('LOCKED');
+  if (lock && toks_(v[i]).indexOf(s_(token)) < 0) throw new Error('LOCKED');
   if (out_(v[i])) throw new Error('EXCLUDED');
   return { v, i, id: s_(v[i][0]), claimed: !!lock };
 }
@@ -92,7 +107,7 @@ function load_() {
   const v = rows_(), out = [];
   for (let i = 1; i < v.length; i++) {
     if (!s_(v[i][0]) || !s_(v[i][1]) || out_(v[i])) continue;
-    out.push({ id: s_(v[i][0]), name: s_(v[i][1]), dept: s_(v[i][2]) || 'Khác', hasWish: !!s_(v[i][4]), drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]), locked: !!s_(v[i][3]) });
+    out.push({ id: keyOf_(v[i][0]), name: s_(v[i][1]), dept: s_(v[i][2]) || 'Khác', hasWish: !!s_(v[i][4]), drawn: !!s_(v[i][6]), taken: !!s_(v[i][7]), locked: !!s_(v[i][3]) });
   }
   return out;
 }
@@ -131,7 +146,7 @@ function saveWish_(req) {
     const a = auth_(req.id, tok);
     const w = s_(req.wish).slice(0, WISH_MAX);
     if (!w) throw new Error('NO_WISH');
-    sheet_().getRange(a.i + 1, 4, 1, 3).setValues([[tok, w, new Date()]]);
+    sheet_().getRange(a.i + 1, 4, 1, 3).setValues([[s_(a.v[a.i][3]) || tok, w, new Date()]]);
     return true;
   } finally { lock.releaseLock(); }
 }
@@ -272,5 +287,23 @@ function adminExclude_(id, on) {
     sh.getRange(i + 1, 11).setValue('Không');
     SpreadsheetApp.flush();
     return true;
+  } finally { lock.releaseLock(); }
+}
+
+/** Mở lại tên trên trình duyệt khác: chọn tên là thêm trình duyệt này vào danh sách được dùng tên. */
+function claim_(req) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('BUSY');
+  try {
+    const tok = s_(req.token);
+    if (tok.length < 16) throw new Error('LOCKED');
+    const v = rows_(), i = resolveRow_(v, req.id);
+    if (i < 0) throw new Error('NOT_FOUND');
+    if (out_(v[i])) throw new Error('EXCLUDED');
+    const list = toks_(v[i]);
+    if (list.indexOf(tok) < 0) list.push(tok);
+    sheet_().getRange(i + 1, 4).setValue(list.slice(-6).join(','));
+    v[i][3] = list.join(',');
+    return { me: meInfo_(v, i), target: targetOf_(v, s_(v[i][0])) };
   } finally { lock.releaseLock(); }
 }
