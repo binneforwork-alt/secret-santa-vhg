@@ -22,7 +22,7 @@ const REDRAW_MAX = 3; // số lần mỗi người được tự bốc lại
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Santa Bí Mật VHG')
+    .setTitle('Ông già Noel Bí Mật VHG')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light only">
-<title>Santa Bí Mật VHG</title>
+<title>Ông già Noel Bí Mật VHG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;700&family=Patrick+Hand&display=swap">
@@ -205,7 +205,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       <rect x="62" y="70" width="96" height="22" rx="11" fill="#fff"/>
       <circle cx="190" cy="88" r="11" fill="#fff"/>
     </svg>
-    <h1>Santa Bí Mật!</h1>
+    <h1>Ông già Noel Bí Mật!</h1>
     <p class="tag">Ông già Noel năm nay quá tải mất rùi, cả nhà iu hãy <b>giúp ông già Noel trao quà</b> đến những bông tuyết xinh iu Viet Huong group nhé!</p>
   </div></div>
 </header>
@@ -438,7 +438,7 @@ html, body { background: #ffffff; color-scheme: only light; }
 
   function renderStats() {
     const L = B.roster(); const n = L.length;
-    $("#stats").textContent = n ? `${L.filter((p) => p.hasWish).length}/${n} người đã gửi điều ước · ${L.filter((p) => p.drawn).length}/${n} Santa đã nhận nhiệm vụ` : "";
+    $("#stats").textContent = n ? `${L.filter((p) => p.hasWish).length}/${n} người đã gửi điều ước · ${L.filter((p) => p.drawn).length}/${n} Ông già Noel đã nhận nhiệm vụ` : "";
   }
 
   function renderGame() {
@@ -467,7 +467,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       inp.addEventListener("input", () => { ui.q = inp.value; fill(); });
       fill();
       g.append(stepCard(1, "Bạn là ai giữa mùa Noel này?", "active", inp, list, el("div", { class: "err", id: "pickErr" })));
-      g.append(stepCard(2, "Gửi điều ước", "locked"), stepCard(3, "Bốc thăm làm Santa", "locked"));
+      g.append(stepCard(2, "Gửi điều ước", "locked"), stepCard(3, "Bốc thăm làm Ông già Noel", "locked"));
       if (keep === "nameIn" || !keep) { const i = $("#nameIn"); if (keep === "nameIn") { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
       return;
     }
@@ -487,7 +487,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       const err = el("div", { class: "err", role: "alert" });
       const save = el("button", { class: "btn", type: "button", text: "Thả vào vớ" });
       save.addEventListener("click", async () => {
-        const w = ta.value.trim(); if (!w) { err.textContent = "Viết vài chữ để Santa biết tặng gì nhé."; return; }
+        const w = ta.value.trim(); if (!w) { err.textContent = "Viết vài chữ để Ông già Noel biết tặng gì nhé."; return; }
         save.disabled = true; err.textContent = "";
         try { await B.saveWish(me.id, sess.token, w); ui.editing = false; await refreshState(); toast("Điều ước đã nằm trong vớ!"); renderGame(); }
         catch (e) { err.textContent = errMsg(e); save.disabled = false; }
@@ -495,10 +495,10 @@ html, body { background: #ffffff; color-scheme: only light; }
       const kids = [
         el("div", { class: "note" }, el("b", { text: "Luật quà: dưới 100.000đ. " }), "Hữu hình hay vô hình đều được: một ly trà sữa, một bài hát, một ngày rửa cốc giùm…"),
       ];
-      if (me.nudgedAt && !hasWish) kids.unshift(el("div", { class: "nudge", text: "Santa của bạn đang đứng chờ ngoài ống khói đó!" }));
+      if (me.nudgedAt && !hasWish) kids.unshift(el("div", { class: "nudge", text: "Ông già Noel của bạn đang đứng chờ ngoài ống khói đó!" }));
       kids.push(ta, cnt, ideas, err, el("div", { class: "row" }, ui.editing ? el("button", { class: "btn alt", type: "button", text: "Hủy", onclick: () => { ui.editing = false; renderGame(); } }) : null, save));
       g.append(stepCard(2, "Gửi điều ước cho ông già Noel", "active", ...kids));
-      g.append(stepCard(3, "Bốc thăm làm Santa", "locked"));
+      g.append(stepCard(3, "Bốc thăm làm Ông già Noel", "locked"));
       if (keep === "wishIn") ta.focus();
       return;
     }
@@ -513,7 +513,7 @@ html, body { background: #ffffff; color-scheme: only light; }
     if (!ui.target) {
       const btn = el("button", { class: "btn big blink", type: "button", text: "Bốc một chiếc vớ!" });
       btn.addEventListener("click", runDraw);
-      g.append(stepCard(3, "Bốc thăm làm Santa", "active",
+      g.append(stepCard(3, "Bốc thăm làm Ông già Noel", "active",
         el("p", { style: "margin:0 0 6px;color:var(--muted)", text: "Không bao giờ trúng chính mình. Bốc xong vẫn được đổi lại tối đa 3 lần." }),
         el("div", { class: "center" }, btn), el("div", { class: "err", id: "drawErr" })));
       return;
@@ -537,11 +537,11 @@ html, body { background: #ffffff; color-scheme: only light; }
         row.append(rb);
       } else row.append(el("span", { style: "color:var(--muted);font-size:13px", text: "Đã dùng hết lượt bốc lại." }));
     }
-    g.append(stepCard(3, ui.fresh ? "Bạn bốc trúng…" : "Bạn là Santa của", "done", L, row));
+    g.append(stepCard(3, ui.fresh ? "Bạn bốc trúng…" : "Bạn là Ông già Noel của", "done", L, row));
   }
 
   function buildLetter(t) {
-    const L = el("div", { class: "letter" }, el("div", { class: "to", text: "Gửi Santa bí mật," }), el("div", { class: "big", text: t.name }), el("div", { class: "dp", text: t.dept }));
+    const L = el("div", { class: "letter" }, el("div", { class: "to", text: "Gửi Ông già Noel bí mật," }), el("div", { class: "big", text: t.name }), el("div", { class: "dp", text: t.dept }));
     if (t.wish && t.wish.trim()) L.append(el("div", { class: "to", text: "Điều ước của mình:" }), el("div", { class: "wish", text: t.wish }));
     else L.append(el("div", { class: "wait", text: `${t.name} còn đang nghĩ điều ước. Quay lại sau nhé, điều ước sẽ tự hiện ở đây!` }));
     L.append(el("div", { class: "foot" }, el("span", { text: "Quà dưới 100.000đ" }), el("span", { class: "stamp", text: "TUYỆT MẬT" })));
@@ -656,7 +656,7 @@ html, body { background: #ffffff; color-scheme: only light; }
     function drawTable() {
       tw.textContent = "";
       const nq = norm(orgQ.trim());
-      const heads = ["Người chơi", "Điều ước", "Bốc thăm", ...(orgShowPairs ? ["Bốc trúng", "Santa là"] : []), ""];
+      const heads = ["Người chơi", "Điều ước", "Bốc thăm", ...(orgShowPairs ? ["Bốc trúng", "Ông già Noel là"] : []), ""];
       const tb = el("tbody");
       for (const r of orgRows) {
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
