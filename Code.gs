@@ -94,7 +94,7 @@ function auth_(id, token) {
   const i = resolveRow_(v, id);
   if (i < 0) throw new Error('NOT_FOUND');
   const lock = s_(v[i][3]);
-  if (lock && toks_(v[i]).indexOf(s_(token)) < 0) throw new Error('LOCKED');
+  // Không khóa theo máy nữa (2026-12-11): chọn tên trên máy nào cũng xem được.
   if (out_(v[i])) throw new Error('EXCLUDED');
   return { v, i, id: s_(v[i][0]), claimed: !!lock };
 }

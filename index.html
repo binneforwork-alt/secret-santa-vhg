@@ -342,7 +342,7 @@ html, body { background: #ffffff; color-scheme: only light; }
     const info = (id) => { const p = base.find((x) => x.id === id); if (!p) return null; const d = people[id] || {}; return { id, name: p.name, dept: p.dept, wish: d.wish || "", drawn: !!d.drawn, nudgedAt: d.nudgedAt || 0 }; };
     const wrap = (e) => (e && e.code === "invalid_argument" ? { code: "READONLY" } : e);
     const upsert = async (id, data) => { const r = db.doc("people/" + id); const s = await r.get(); if (s.exists) await r.update(data); else await r.set(data); };
-    const own = (id, token) => { const d = people[id] || {}; if (d.tok && d.tok !== token) throw { code: "LOCKED" }; };
+    const own = () => {};
     const targetOf = (id) => { const t = taken[id] ? null : null; for (const [tid, v] of Object.entries(taken)) if (v.by === id) return info(tid); return t; };
     const api = {
       kind: "claude",
@@ -356,7 +356,7 @@ html, body { background: #ffffff; color-scheme: only light; }
         setTimeout(() => { if (!done) { done = true; cb(); } }, 10000);
       },
       loaded: () => done, roster: L,
-      async state(id, token) { const d = people[id] || {}; if (!base.some((x) => x.id === id)) throw { code: "LOCKED" }; if (d.tok && d.tok !== token) throw { code: "LOCKED" }; return { me: info(id), target: info(id).drawn ? targetOf(id) : null }; },
+      async state(id, token) { const d = people[id] || {}; if (!base.some((x) => x.id === id)) throw { code: "LOCKED" }; return { me: info(id), target: info(id).drawn ? targetOf(id) : null }; },
       async saveWish(id, token, wish) { own(id, token); try { await upsert(id, { wish, wishAt: Date.now(), tok: token }); } catch (e) { throw wrap(e); } return true; },
       async draw(id, token) {
         own(id, token);
@@ -551,20 +551,7 @@ html, body { background: #ffffff; color-scheme: only light; }
   async function pickName(p) {
     const err = $("#pickErr");
     let token = sess && sess.id === p.id ? sess.token : null;
-    if (p.locked && !token) {
-      // Maybe this browser claimed it earlier under a saved token.
-      const saved = store.get("vhg-santa-tok-" + p.id);
-      if (saved) token = saved;
-      else if (B.claim) {
-        token = newToken();
-        try {
-          const r = await B.claim(p.id, token);
-          sess = { id: p.id, token }; store.set(SESS, sess); store.set("vhg-santa-tok-" + p.id, token);
-          ui.me = r.me; ui.target = r.target; renderGame();
-        } catch (e) { if (err) err.textContent = errMsg(e); }
-        return;
-      } else { if (err) err.textContent = ERR.LOCKED; return; }
-    }
+    if (!token) token = store.get("vhg-santa-tok-" + p.id);
     if (!token) token = newToken();
     if (p.locked) {
       try { const r = await B.state(p.id, token); sess = { id: p.id, token }; store.set(SESS, sess); ui.me = r.me; ui.target = r.target; renderGame(); }
