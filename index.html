@@ -553,8 +553,8 @@ html, body { background: #ffffff; color-scheme: only light; }
     let token = sess && sess.id === p.id ? sess.token : null;
     if (!token) token = store.get("vhg-santa-tok-" + p.id);
     if (!token) token = newToken();
-    if (p.locked) {
-      try { const r = await B.state(p.id, token); sess = { id: p.id, token }; store.set(SESS, sess); ui.me = r.me; ui.target = r.target; renderGame(); }
+    if (p.locked || p.hasWish || p.drawn) {
+      try { const r = await B.state(p.id, token); sess = { id: p.id, token }; store.set(SESS, sess); store.set("vhg-santa-tok-" + p.id, token); ui.me = r.me; ui.target = r.target; renderGame(); }
       catch (e) { if (err) err.textContent = errMsg(e); }
       return;
     }
