@@ -637,11 +637,11 @@ html, body { background: #ffffff; color-scheme: only light; }
     const pairBtn = el("button", { class: "btn alt small", type: "button", text: orgShowPairs ? "Ẩn ai bốc ai" : "Hiện ai bốc ai" });
     pairBtn.addEventListener("click", () => { orgShowPairs = !orgShowPairs; renderOrg(); });
     const fbtn = (key, label, cnt) => { const on = orgF === key; const b = el("button", { class: "btn small" + (on ? "" : " alt"), type: "button", "aria-pressed": String(on), text: on ? `Đang lọc: ${label} (${cnt}) ✕` : `Lọc người ${label} (${cnt})` }); b.addEventListener("click", () => { orgF = on ? "" : key; if (orgF) orgTab = "in"; renderOrg(); }); return b; };
-    const noWishBtn = fbtn("nowish", "chưa gửi điều ước", n - w), noDrawBtn = fbtn("nodraw", "chưa bốc", n - d);
+    const noDrawBtn = fbtn("nodraw", "chưa bốc", n - d), noSantaBtn = fbtn("nosanta", "chưa có Ông già Noel", inRows.filter((r) => !r.santa).length);
 
     box.append(el("div", { class: "bar" }, q,
       el("button", { class: "btn small", type: "button", text: "Làm mới", onclick: () => loadOrg().catch((e) => toast(errMsg(e))) }),
-      noWishBtn, noDrawBtn, pairBtn,
+      noDrawBtn, noSantaBtn, pairBtn,
       el("button", { class: "link", type: "button", text: "Quay lại trò chơi", onclick: () => showOrg(false) })));
     const tabs = el("div", { class: "tabs", role: "tablist" });
     for (const [k, label] of [["in", `Đang chơi (${n})`], ["out", `Đã loại (${outN})`]]) {
@@ -658,7 +658,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       const tb = el("tbody");
       for (const r of orgRows) {
         if (!!r.out !== (orgTab === "out")) continue;
-        if (orgF === "nowish" && r.wish) continue;
+        if (orgF === "nosanta" && r.santa) continue;
         if (orgF === "nodraw" && r.drawn) continue;
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
         const btns = el("div", { class: "btns" }), acts = el("td", { class: "acts" }, btns);
