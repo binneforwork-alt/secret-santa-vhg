@@ -602,7 +602,7 @@ html, body { background: #ffffff; color-scheme: only light; }
   }
 
   /* ================= Organizer ================= */
-  let orgCode = null, orgRows = [], orgShowPairs = false, orgQ = "", orgTab = "in", orgNoWish = false;
+  let orgCode = null, orgRows = [], orgShowPairs = true, orgQ = "", orgTab = "in", orgNoWish = false;
   $("#orgLink").addEventListener("click", () => { showOrg(true); });
   function showOrg(on) {
     $("#gameView").hidden = on; $("#orgView").hidden = !on;
