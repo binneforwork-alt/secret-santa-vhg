@@ -602,7 +602,7 @@ html, body { background: #ffffff; color-scheme: only light; }
   }
 
   /* ================= Organizer ================= */
-  let orgCode = null, orgRows = [], orgShowPairs = true, orgQ = "", orgTab = "in", orgNoWish = false;
+  let orgCode = null, orgRows = [], orgShowPairs = true, orgQ = "", orgTab = "in", orgF = "";
   $("#orgLink").addEventListener("click", () => { showOrg(true); });
   function showOrg(on) {
     $("#gameView").hidden = on; $("#orgView").hidden = !on;
@@ -636,16 +636,17 @@ html, body { background: #ffffff; color-scheme: only light; }
     q.addEventListener("input", () => { orgQ = q.value; drawTable(); });
     const pairBtn = el("button", { class: "btn alt small", type: "button", text: orgShowPairs ? "Ẩn ai bốc ai" : "Hiện ai bốc ai" });
     pairBtn.addEventListener("click", () => { orgShowPairs = !orgShowPairs; renderOrg(); });
-    const noWishBtn = el("button", { class: "btn small" + (orgNoWish ? "" : " alt"), type: "button", "aria-pressed": String(orgNoWish), text: orgNoWish ? `Đang lọc: chưa gửi điều ước (${n - w}) ✕` : `Lọc người chưa gửi điều ước (${n - w})` });
-    noWishBtn.addEventListener("click", () => { orgNoWish = !orgNoWish; if (orgNoWish) orgTab = "in"; renderOrg(); });
+    const fbtn = (key, label, cnt) => { const on = orgF === key; const b = el("button", { class: "btn small" + (on ? "" : " alt"), type: "button", "aria-pressed": String(on), text: on ? `Đang lọc: ${label} (${cnt}) ✕` : `Lọc người ${label} (${cnt})` }); b.addEventListener("click", () => { orgF = on ? "" : key; if (orgF) orgTab = "in"; renderOrg(); }); return b; };
+    const noWishBtn = fbtn("nowish", "chưa gửi điều ước", n - w), noDrawBtn = fbtn("nodraw", "chưa bốc", n - d);
+
     box.append(el("div", { class: "bar" }, q,
       el("button", { class: "btn small", type: "button", text: "Làm mới", onclick: () => loadOrg().catch((e) => toast(errMsg(e))) }),
-      noWishBtn, pairBtn,
+      noWishBtn, noDrawBtn, pairBtn,
       el("button", { class: "link", type: "button", text: "Quay lại trò chơi", onclick: () => showOrg(false) })));
     const tabs = el("div", { class: "tabs", role: "tablist" });
     for (const [k, label] of [["in", `Đang chơi (${n})`], ["out", `Đã loại (${outN})`]]) {
       const t = el("button", { class: "tab" + (orgTab === k ? " on" : ""), type: "button", role: "tab", "aria-selected": String(orgTab === k), text: label });
-      t.addEventListener("click", () => { orgTab = k; if (k === "out") orgNoWish = false; renderOrg(); });
+      t.addEventListener("click", () => { orgTab = k; if (k === "out") orgF = ""; renderOrg(); });
       tabs.append(t);
     }
     box.append(tabs);
@@ -657,7 +658,8 @@ html, body { background: #ffffff; color-scheme: only light; }
       const tb = el("tbody");
       for (const r of orgRows) {
         if (!!r.out !== (orgTab === "out")) continue;
-        if (orgNoWish && r.wish) continue;
+        if (orgF === "nowish" && r.wish) continue;
+        if (orgF === "nodraw" && r.drawn) continue;
         if (nq && !norm(r.name + " " + r.dept + " " + r.id).includes(nq)) continue;
         const btns = el("div", { class: "btns" }), acts = el("td", { class: "acts" }, btns);
         const mk = (label, fn) => {
