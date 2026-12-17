@@ -270,6 +270,7 @@ html, body { background: #ffffff; color-scheme: only light; }
   let toastT;
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3200); };
   const ERR = {
+    WISH_FINAL: "Điều ước đã chốt, không sửa được nữa nhé.",
     LOCKED: "Tên này đã được nhận trên một máy khác. Nếu đúng là bạn, nhắn Ban tổ chức mở khóa nhé.",
     NO_WISH: "Viết điều ước trước rồi mới bốc nhé.",
     NO_SOCK: "Hết vớ trống để bốc rồi. Báo Ban tổ chức giúp mình.",
@@ -506,7 +507,7 @@ html, body { background: #ffffff; color-scheme: only light; }
       return;
     }
     g.append(stepCard(2, "Điều ước đã gửi", "done", el("div", { class: "wish-show", text: me.wish }),
-      el("div", { class: "row" }, el("button", { class: "btn alt small", type: "button", text: "Sửa điều ước", onclick: () => { ui.editing = true; renderGame(); } }))));
+      null));
 
     // Step 3: draw
     if (ui.drawing) {

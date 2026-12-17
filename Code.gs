@@ -146,6 +146,7 @@ function saveWish_(req) {
     const a = auth_(req.id, tok);
     const w = s_(req.wish).slice(0, WISH_MAX);
     if (!w) throw new Error('NO_WISH');
+    if (s_(a.v[a.i][4])) throw new Error('WISH_FINAL'); // Khóa sửa điều ước (2026-12-17)
     sheet_().getRange(a.i + 1, 4, 1, 3).setValues([[s_(a.v[a.i][3]) || tok, w, new Date()]]);
     return true;
   } finally { lock.releaseLock(); }
